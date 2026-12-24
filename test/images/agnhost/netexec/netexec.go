@@ -437,7 +437,8 @@ func dialHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, fmt.Sprintf("host and/or port param are invalid. %v", err), http.StatusBadRequest)
+		log.Printf("Unable to resolve %q for protocol %q: %v", hostPort, protocol, err)
+		http.Error(w, "host and/or port param are invalid.", http.StatusBadRequest)
 		return
 	}
 
@@ -447,7 +448,10 @@ func dialHandler(w http.ResponseWriter, r *http.Request) {
 	for i := 0; i < tries; i++ {
 		response, err = dialer(request, addr)
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("%v", err))
+			// The underlying error may contain internal details (e.g. local
+			// addresses), so log it instead of returning it to the client.
+			log.Printf("Dial attempt %d/%d to %s failed: %v", i+1, tries, addr, err)
+			errors = append(errors, "request failed, see the server logs for details")
 		} else {
 			responses = append(responses, response)
 		}
@@ -463,7 +467,8 @@ func dialHandler(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		fmt.Fprint(w, string(bytes))
 	} else {
-		http.Error(w, fmt.Sprintf("response could not be serialized. %v", err), http.StatusExpectationFailed)
+		log.Printf("Unable to serialize dial response: %v", err)
+		http.Error(w, "response could not be serialized.", http.StatusExpectationFailed)
 	}
 }
 
